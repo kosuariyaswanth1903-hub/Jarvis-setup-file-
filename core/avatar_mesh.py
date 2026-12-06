@@ -177,6 +177,88 @@ def _add_cranium(verts: np.ndarray, faces: np.ndarray):
     return np.vstack(out_v), np.array(out_f, dtype=np.int64)
 
 
+# Ears. The face model is an open mask with no ears, so each one is built here
+# as a real triangle sheet (rim, hollow, ridge) and joined to the head mesh, which
+# means it is lit, sorted and wired exactly like the rest of the head and turns
+# with it. Dimensions are in the head-normalised units used in the docstring
+# above (crown +1, chin -1). Set _EARS = False to leave them off.
+_EARS = True
+_EAR_ROOT = (0.60, 0.02, -0.21)  # where the ear joins the side of the head
+_EAR_TURN = 1.02                  # radians the ear plane is swung out from the cheek
+_EAR_TILT = 0.17                  # radians the top of the ear leans back
+_EAR_RINGS, _EAR_SEGS = 9, 22
+
+
+def _ear_outline(theta: np.ndarray):
+    """Ear silhouette in its own plane: (a = outward, b = up) around a centre."""
+    a0, b0 = 0.125, -0.165
+    hw, hh = 0.135, 0.31
+    c, s = np.cos(theta), np.sin(theta)
+    # superellipse, taller than wide, narrowing towards the lobe
+    k = 2.2
+    r = (np.abs(c / hw) ** k + np.abs(s / hh) ** k) ** (-1.0 / k)
+    taper = np.where(s < 0.0, 1.0 - 0.30 * np.abs(s) ** 1.4, 1.0)
+    return a0 + r * c * taper, b0 + r * s, (a0, b0)
+
+
+def _ear_axes():
+    adir = np.array([np.sin(_EAR_TURN), 0.0, -np.cos(_EAR_TURN)])
+    bdir = np.array([0.0, np.cos(_EAR_TILT), -np.sin(_EAR_TILT)])
+    nrm = np.cross(adir, bdir)
+    if nrm[0] < 0:
+        nrm = -nrm                                   # outward and a little forward
+    return adir, bdir, nrm / np.linalg.norm(nrm)
+
+
+def _add_ears(verts: np.ndarray, faces: np.ndarray):
+    """Append a left and right ear sheet to the head, in the model's own units."""
+    head = verts
+    crown, chin = head[:, 1].max(), head[:, 1].min()
+    scale = 2.0 / (crown - chin)                    # same normalisation as build_head
+    centre_y = (crown + chin) * 0.5
+
+    th = np.linspace(0.0, 2.0 * np.pi, _EAR_SEGS, endpoint=False)
+    oa, ob, (a0, b0) = _ear_outline(th)
+
+    # in-plane axes: `a` points out and back from the cheek, `b` up (leaning back)
+    adir, bdir, nrm = _ear_axes()
+
+    rings = np.linspace(0.0, 1.0, _EAR_RINGS + 1)
+    new_v, new_f = [], []
+    for side in (1.0, -1.0):
+        base = len(verts) + sum(len(v) for v in new_v)
+        pts = [np.array([a0, b0, 0.0])]              # centre of the ear
+        for rho in rings[1:]:
+            for i in range(_EAR_SEGS):
+                pts.append(np.array([a0 + rho * (oa[i] - a0),
+                                     b0 + rho * (ob[i] - b0), rho]))
+        out = []
+        for a, b, rho in pts:
+            # relief along the ear normal: raised rim (helix), a hollow in the
+            # middle (concha) and a ridge between them (antihelix)
+            rim = 0.075 * np.exp(-((rho - 0.90) / 0.13) ** 2)
+            ridge = 0.038 * np.exp(-((rho - 0.58) / 0.10) ** 2) * (1.0 if b > b0 - 0.04 else 0.4)
+            bowl = -0.085 * np.exp(-(rho / 0.45) ** 2)
+            lobe = -0.050 * np.clip((b0 - 0.12 - b) / 0.2, 0.0, 1.0) * rho   # flat lobe
+            h = rim + ridge + bowl + lobe
+            q = np.array(_EAR_ROOT) + a * adir + b * bdir + h * nrm
+            if side < 0:
+                q[0] = -q[0]
+            out.append(q)
+        new_v.append(np.array(out))
+        idx = lambda r, i: base + 1 + (r - 1) * _EAR_SEGS + (i % _EAR_SEGS)
+        for i in range(_EAR_SEGS):
+            new_f.append([base, idx(1, i), idx(1, i + 1)])
+        for r in range(1, _EAR_RINGS):
+            for i in range(_EAR_SEGS):
+                new_f.append([idx(r, i), idx(r + 1, i), idx(r + 1, i + 1)])
+                new_f.append([idx(r, i), idx(r + 1, i + 1), idx(r, i + 1)])
+
+    ev = np.vstack(new_v)
+    ev = ev / scale + np.array([0.0, centre_y, 0.0])   # back to model units
+    return np.vstack([verts, ev]), np.vstack([faces, np.array(new_f, dtype=np.int64)])
+
+
 def _add_neck(verts: np.ndarray, faces: np.ndarray):
     """A tapering tube dropped from inside the jaw; it fades out, so no shoulders."""
     ph = np.linspace(0.0, 2.0 * np.pi, _NECK_SEGS, endpoint=False)
@@ -267,6 +349,8 @@ def build_head() -> dict:
 
     n_face = len(verts)
     verts, faces = _add_cranium(verts, faces)
+    if _EARS:
+        verts, faces = _add_ears(verts, faces)
     n_head = len(verts)
     verts, faces, fade = _add_neck(verts, faces)
 
@@ -280,6 +364,14 @@ def build_head() -> dict:
     # Outward reference, per part: the head is star-shaped about its own centre,
     # while the neck is a tube whose outward direction is radial in x/z only.
     outward = verts - np.array([0.0, verts[:n_head, 1].mean(), 0.0])
+    if _EARS:
+        # An ear is a thin sheet that faces out and slightly forward; the "away
+        # from the head centre" rule would point its back half the wrong way.
+        n_ear = 2 * (1 + _EAR_RINGS * _EAR_SEGS)
+        lo = n_head - n_ear
+        en = _ear_axes()[2]
+        outward[lo:lo + n_ear // 2] = en
+        outward[lo + n_ear // 2:n_head] = en * np.array([-1.0, 1.0, 1.0])
     outward[n_head:] = verts[n_head:] - np.array([0.0, 0.0, _NECK_Z * scale])
     outward[n_head:, 1] = 0.0
     normals = _vertex_normals(verts, faces, outward)
@@ -315,7 +407,24 @@ def build_head() -> dict:
     lips *= np.clip(verts[:, 2] / 0.40, 0.0, 1.0)
     lips[n_head:] = 0.0
 
-    edges = _unique_edges(faces)[::_WIRE_STRIDE]
+    edges = _unique_edges(faces)
+    if _EARS:
+        # Ear sheets are fine-grained; thinned like the head they still come out
+        # as a dense radial fan. Keep only their rim, ridge and hollow rings.
+        n_ear = 2 * (1 + _EAR_RINGS * _EAR_SEGS)
+        lo = n_head - n_ear
+        is_ear = (edges >= lo).all(axis=1) & (edges < n_head).all(axis=1)
+        head_edges = edges[~is_ear][::_WIRE_STRIDE]
+        keep = []
+        for sd in range(2):
+            b0 = lo + sd * (n_ear // 2) + 1
+            for r in (3, 5, _EAR_RINGS):              # hollow, ridge, rim
+                i0 = b0 + (r - 1) * _EAR_SEGS
+                for i in range(_EAR_SEGS):
+                    keep.append((i0 + i, i0 + (i + 1) % _EAR_SEGS))
+        edges = np.vstack([head_edges, np.array(keep, dtype=edges.dtype)])
+    else:
+        edges = edges[::_WIRE_STRIDE]
 
     # Neck and head interpenetrate, and a painter's-algorithm sort by triangle
     # depth interleaves them into a torn edge. Grouping fixes it: the neck is
