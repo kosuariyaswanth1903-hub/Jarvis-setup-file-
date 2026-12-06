@@ -7,7 +7,13 @@ A voice-controlled AI desktop assistant for Windows, macOS and Linux. Talk to it
 ![Python](https://img.shields.io/badge/python-3.11%20–%203.13-blue)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
+---
 
+## 📄 License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Yaswanth.
+
+Provided as-is, without warranty. You are responsible for how you use an assistant that can control your computer.
 
 ## ✨ Features
 
