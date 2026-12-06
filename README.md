@@ -15,7 +15,7 @@ Released under the [MIT License](LICENSE). Copyright (c) 2026 Yaswanth.
 
 Provided as-is, without warranty. You are responsible for how you use an assistant that can control your computer.
 
-## ✨ Features
+##  Features
 
 **Voice and interface**
 - Real-time voice conversation using **Google Gemini Live**
@@ -69,7 +69,7 @@ Provided as-is, without warranty. You are responsible for how you use an assista
 
 ---
 
-## 🚀 Installation
+## Installation
 
 ```bash
 # 1. Clone
@@ -99,7 +99,7 @@ pip install pandas pydub     # spreadsheet analysis / audio conversion
 
 ---
 
-## 🎙️ Usage
+## Usage
 
 Just talk. Examples:
 
@@ -115,7 +115,7 @@ Open the **⚙ settings** panel to change the voice, the assistant's name, push-
 
 ---
 
-## 🔌 Writing a plugin
+##  Writing a plugin
 
 1. Copy `plugins/_template.py` to `plugins/my_plugin.py` (no leading underscore).
 2. Fill in the `PLUGIN` dict (`name`, `description`, `parameters`) and the `run()` function.
@@ -155,7 +155,7 @@ memory/            Config and long-term memory
 
 ---
 
-## 🛠️ Troubleshooting
+## Troubleshooting
 
 | Problem | Fix |
 |---|---|
