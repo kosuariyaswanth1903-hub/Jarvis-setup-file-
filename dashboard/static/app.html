@@ -166,24 +166,7 @@
       return fetch(url, opts);
     }
 
-    // ── AES-256-GCM encryption (Web Crypto) ──────────────────────────────────
-    //
-    // WHAT CHANGED, AND WHY THE LIBRARY WENT WITH IT
-    //   This used CryptoJS with AES-CBC and a key of SHA256(pairingKey+salt).
-    //   Two problems, both on the server side of the same conversation:
-    //
-    //   CBC hides a message but does not authenticate it, so an attacker on the
-    //   same network could alter the ciphertext and the assistant would act on
-    //   whatever fell out. GCM refuses a message that has been touched.
-    //
-    //   One round of SHA-256 over an eight-character key is an offline search
-    //   measured in seconds on a GPU. PBKDF2 at 200k rounds makes each guess
-    //   about a hundred thousand times more expensive, and costs this page one
-    //   derivation at pairing time.
-    //
-    //   Both are native in Web Crypto, so the 60 KB CryptoJS bundle is no
-    //   longer needed. crypto.subtle exists only in a secure context, which is
-    //   why the server now insists on HTTPS instead of quietly falling back.
+
     const _AES_SALT   = 'JARVIS-DASHBOARD-v1';
     const _KDF_ROUNDS = 200000;
     let _aesKey = null;
@@ -402,13 +385,13 @@
       toast('File received on computer!');
     }
 
-    // File input change handler
+    
     document.getElementById('file-inp').addEventListener('change', function () {
       Array.from(this.files).forEach(_uploadFile);
-      this.value = ''; // reset so the same file can be re-sent
+      this.value = ''; // reset so the san be re-sent
     });
 
-    // ── Commands ──────────────────────────────────────────────────────────────
+    // ── Commands ─────────────────────────────────────────────────────
     async function doSend() {
       const inp = document.getElementById('inp');
       const txt = inp.value.trim();
@@ -433,7 +416,7 @@
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
     });
 
-    // ── Toast ─────────────────────────────────────────────────────────────────
+   
     let _toastTimer;
     function toast(msg) {
       const t = document.getElementById('toast');
@@ -442,7 +425,7 @@
       _toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
     }
 
-    // ── Real-time Voice — PCM16 WebSocket → Gemini Live ──────────────────────
+  
     const micBtn  = document.getElementById('mic-btn');
     let _voiceWs  = null;
     let _audioCtx = null;
