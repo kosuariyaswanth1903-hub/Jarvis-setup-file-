@@ -126,6 +126,11 @@ If your plugin needs a model, use `core.gemini` (`gemini.text(...)`, `gemini.as_
 > ⚠️ Plugins run with **full access to your computer**. Only install plugins whose code you've read and trust.
 
 ---
+## 🎬 Project Demo
+
+Watch Yash's Jarvis in action!
+
+[▶ Watch Demo Video](https://drive.google.com/file/d/1cIaR6sA7WLiAknpIAvwd8h8ver3gSKw9/view)
 
 ## 🔒 Security
 
